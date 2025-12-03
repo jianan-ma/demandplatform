@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}用户列表 - 需求平台{% endblock %}
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-4">用户管理</h2>
+    
+    <!-- 操作提示 -->
+    {% with messages = get_flashed_messages() %}
+    {% if messages %}
+    <div class="alert alert-info mb-4">
+        {% for message in messages %}
+        {{ message }}
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% endwith %}
+    
+    <!-- 用户列表 -->
+    <div class="card shadow-sm">
+        <div class="card-header">
+            <div class="row">
+                <div class="col-md-6">
+                    <h5>用户列表</h5>
+                </div>
+                <div class="col-md-6 text-right">
+                    <a href="{{ url_for('auth.register') }}" class="btn btn-primary">添加用户</a>
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>用户名</th>
+                            <th>用户类型</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in users %}
+                        <tr>
+                            <td>{{ user.username }}</td>
+                            <td>
+                                {% if user.user_type == 'admin' %}
+                                <span class="badge badge-danger">管理员</span>
+                                {% elif user.user_type == 'requester' %}
+                                <span class="badge badge-info">需求提交者</span>
+                                {% elif user.user_type == 'developer' %}
+                                <span class="badge badge-success">开发者</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ user.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                            <td>
+                                {% if user.id != current_user.id %}
+                                <a href="{{ url_for('user.edit_user', user_id=user.id) }}" class="btn btn-sm btn-warning">编辑</a>
+                                <a href="{{ url_for('user.delete_user', user_id=user.id) }}" class="btn btn-sm btn-danger" onclick="return confirm('确定要删除该用户吗？');">删除</a>
+                                {% else %}
+                                <span class="text-muted">当前用户</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

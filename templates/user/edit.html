@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}编辑用户 - 需求平台{% endblock %}
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-4">编辑用户</h2>
+    
+    <!-- 操作提示 -->
+    {% with messages = get_flashed_messages() %}
+    {% if messages %}
+    <div class="alert alert-info mb-4">
+        {% for message in messages %}
+        {{ message }}
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% endwith %}
+    
+    <!-- 编辑用户表单 -->
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <form method="POST">
+                <div class="form-group">
+                    <label for="username">用户名</label>
+                    <input type="text" class="form-control" id="username" name="username" value="{{ user.username }}" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="user_type">用户类型</label>
+                    <select class="form-control" id="user_type" name="user_type" required>
+                        <option value="admin" {% if user.user_type == 'admin' %}selected{% endif %}>管理员</option>
+                        <option value="requester" {% if user.user_type == 'requester' %}selected{% endif %}>需求提交者</option>
+                        <option value="developer" {% if user.user_type == 'developer' %}selected{% endif %}>开发者</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">密码（留空表示不修改）</label>
+                    <input type="password" class="form-control" id="password" name="password" placeholder="请输入新密码">
+                </div>
+                
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-primary">保存修改</button>
+                    <a href="{{ url_for('user.list_users') }}" class="btn btn-secondary ml-2">取消</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>需求详情 - 需求管理平台</title>
+    <!-- 使用CDN引入Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+    <!-- 导航栏 -->
+    {% include 'navbar.html' %}
+    
+    <div class="container mt-4">
+        <!-- 显示flash消息 -->
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="alert alert-danger" role="alert">
+                    {% for message in messages %}
+                        {{ message }}
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+        
+        <!-- 返回按钮 -->
+        <div class="mb-3">
+            <a href="{{ url_for('demand.list') }}" class="btn btn-secondary">返回列表</a>
+            <a href="{{ url_for('project.detail', project_id=demand.project.id) }}" class="btn btn-outline-secondary">查看所属项目</a>
+        </div>
+        
+        <!-- 需求基本信息卡片 -->
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3 class="card-title mb-0 d-flex items-center">
+                    {{ demand.title }}
+                    {% if demand.status == 'abolished' %}
+                    <span class="ml-2 px-2 py-1 bg-danger text-white text-xs rounded">废除</span>
+                    {% endif %}
+                </h3>
+                <!-- 废除按钮 - 只对需求提交者显示 -->
+                {% if current_user.id == demand.created_by and demand.status == 'active' %}
+                <form action="{{ url_for('demand.abolish', demand_id=demand.id) }}" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('确定要废除这个需求吗？')">废除需求</button>
+                </form>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <p><strong>所属项目：</strong>{{ demand.project.name }}</p>
+                        <p><strong>需求类型：</strong>
+                            {% if demand.demand_type == 'new_feature' %}新增需求
+                            {% elif demand.demand_type == 'change' %}需求变更
+                            {% elif demand.demand_type == 'bug' %}Bug
+                            {% endif %}
+                        </p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>创建者：</strong>{{ demand.creator.username }}</p>
+                        <p><strong>创建时间：</strong>{{ demand.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+                        <p><strong>项目负责人：</strong>{% if demand.project.responsible %}{{ demand.project.responsible.username }}{% else %}未分配{% endif %}</p>
+                    </div>
+                </div>
+                
+                {% if demand.description %}
+                <div class="mb-3">
+                    <strong>需求描述：</strong>
+                    <div class="mt-2 p-3 bg-light rounded">
+                        {{ demand.description | replace('\n', '<br>') | safe }}
+                    </div>
+                </div>
+                {% endif %}
+                
+                {% if demand.image_path %}
+                <div class="mb-3">
+                    <strong>上传图片：</strong>
+                    <div class="mt-2">
+                        <img src="{{ url_for('static', filename='uploads/' + demand.image_path) }}" class="img-fluid rounded" style="max-height: 400px;">
+                    </div>
+                </div>
+                {% endif %}
+                
+                {% if demand.file_path %}
+                <div class="mb-3">
+                    <strong>上传文档：</strong>
+                    <div class="mt-2">
+                        <a href="{{ url_for('demand.download', demand_id=demand.id) }}" class="btn btn-outline-primary">下载文档</a>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <!-- 操作按钮区域 -->
+                <div class="mt-4 d-flex gap-2">
+                    {% if current_user.user_type == 'developer' and demand.status == 'active' %}
+                    <a href="{{ url_for('report.create') }}?demand_id={{ demand.id }}" class="btn btn-primary">报告进度</a>
+                    {% elif current_user.user_type == 'developer' and demand.status == 'abolished' %}
+                    <span class="text-danger">该需求已被废除，无法报告</span>
+                    {% endif %}
+                    
+                    {% if current_user.user_type in ['requester', 'admin'] and reports and reports[0].status == 'completed' and not evaluation %}
+                    <a href="{{ url_for('report.evaluate') }}?demand_id={{ demand.id }}" class="btn btn-success">评价需求</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- 进度报告区域 -->
+        {% if reports %}
+        <div class="card mb-4">
+            <div class="card-header">
+                <h4 class="card-title mb-0">进度报告</h4>
+            </div>
+            <div class="card-body">
+                {% for report in reports %}
+                <div class="mb-4 pb-3 border-bottom">
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted">{{ report.reported_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                        <span class="font-weight-bold">
+                            {% if report.status == 'completed' %}已完成
+                            {% else %}未完成
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="mt-2">
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between">
+                                <span>完成进度：</span>
+                                <span>{{ report.progress }}%</span>
+                            </div>
+                            <div class="progress" style="height: 20px;">
+                                <div class="progress-bar" role="progressbar" style="width: {{ report.progress }}%;" aria-valuenow="{{ report.progress }}" aria-valuemin="0" aria-valuemax="100">{{ report.progress }}%</div>
+                            </div>
+                        </div>
+                        
+                        {% if report.description %}
+                        <div class="mt-3">
+                            <strong>进度描述：</strong>
+                            <div class="mt-1 p-2 bg-light rounded">
+                                {{ report.description | replace('\n', '<br>') | safe }}
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        {% if report.image_path %}
+                        <div class="mt-3">
+                            <strong>上传图片：</strong>
+                            <div class="mt-2">
+                                <img src="{{ url_for('static', filename='uploads/' + report.image_path) }}" class="img-fluid rounded" style="max-height: 300px;">
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- 评价区域 -->
+        {% if evaluation %}
+        <div class="card">
+            <div class="card-header">
+                <h4 class="card-title mb-0">需求评价</h4>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <strong>评价者：</strong>{{ evaluation.evaluator.username }}
+                </div>
+                <div class="mb-2">
+                    <strong>评价时间：</strong>{{ evaluation.evaluated_at.strftime('%Y-%m-%d %H:%M') }}
+                </div>
+                <div class="mb-2">
+                    <strong>完成度确认：</strong>
+                    {% if evaluation.completion_status == 'completed' %}
+                    <span class="badge bg-success">已完成</span>
+                    {% else %}
+                    <span class="badge bg-danger">仍未完成</span>
+                    {% endif %}
+                </div>
+                {% if evaluation.feedback %}
+                <div class="mt-3">
+                    <strong>评价反馈：</strong>
+                    <div class="mt-1 p-2 bg-light rounded">
+                        {{ evaluation.feedback | replace('\n', '<br>') | safe }}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
